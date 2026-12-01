@@ -27,8 +27,8 @@ export type Inputs = {
 };
 
 export const LIMITS = {
-  teamSize: { min: 1, max: 50, step: 1 },
-  adminHours: { min: 1, max: 30, step: 1 },
+  teamSize: { min: 1, max: 25, step: 1 },
+  adminHours: { min: 1, max: 20, step: 1 },
   hourlyCost: { min: 15, max: 200, step: 5 },
   leadsPerMonth: { min: 0, max: 1000, step: 10 },
 } as const;
@@ -41,10 +41,14 @@ export const DEFAULT_INPUTS: Inputs = {
   leadsPerMonth: 150,
 };
 
-export const AUTOMATION_RATE = 0.6;
+/** Share of routine admin (email, scheduling, reporting, content) that bots take over. */
+export const ADMIN_AUTOMATION_RATE = 0.5;
+/** Hard ceiling: total savings never exceed this share of the team's admin time. */
+export const SAVINGS_CAP = 0.6;
 export const WORK_WEEKS_PER_YEAR = 48;
 export const MINUTES_SAVED_PER_LEAD = 2;
 export const WEEKS_PER_MONTH = WORK_WEEKS_PER_YEAR / 12;
+export const FULL_TIME_HOURS_PER_YEAR = 1920;
 
 export const CATEGORIES = [
   "Email and follow-ups",
@@ -72,11 +76,16 @@ export type Slice = { category: Category; hoursPerWeek: number; dollarsPerYear: 
 
 export type Results = {
   adminHoursNow: number;
+  routineHours: number;
+  leadHoursRaw: number;
   leadHours: number;
+  leadCapped: boolean;
   hoursNow: number;
   hoursSavedPerWeek: number;
   hoursAfter: number;
   dollarsPerYear: number;
+  capDollarsPerYear: number;
+  fullTimeHiresFreed: number;
   slices: Slice[];
 };
 
@@ -100,55 +109,63 @@ export function sanitizeInputs(raw: Partial<Record<keyof Inputs, unknown>>): Inp
   };
 }
 
-export function calculate(inputs: Inputs): Results {
+export function calculate(rawInputs: Inputs): Results {
+  const inputs = sanitizeInputs(rawInputs);
+  // Lead replies are part of the team's admin hours, so everything is measured against one pool.
   const adminHoursNow = inputs.teamSize * inputs.adminHours;
-  const adminSaved = adminHoursNow * AUTOMATION_RATE;
-  const leadHours = (inputs.leadsPerMonth / WEEKS_PER_MONTH) * (MINUTES_SAVED_PER_LEAD / 60);
-  const hoursSavedPerWeek = adminSaved + leadHours;
-  // Lead handling today is sized so the 2 saved minutes respect the same 60% cap.
-  const hoursNow = adminHoursNow + leadHours / AUTOMATION_RATE;
+  const maxSaved = adminHoursNow * SAVINGS_CAP;
+  const routineHours = adminHoursNow * ADMIN_AUTOMATION_RATE;
+  const leadHoursRaw = (inputs.leadsPerMonth / WEEKS_PER_MONTH) * (MINUTES_SAVED_PER_LEAD / 60);
+  const leadHours = Math.min(leadHoursRaw, maxSaved - routineHours);
+  const hoursSavedPerWeek = routineHours + leadHours;
   const toDollars = (h: number) => h * inputs.hourlyCost * WORK_WEEKS_PER_YEAR;
   const mix = ADMIN_MIX[inputs.businessType];
 
   const slices: Slice[] = CATEGORIES.map((category) => {
-    const hoursPerWeek = category === "Lead response" ? leadHours : adminSaved * mix[category];
+    const hoursPerWeek = category === "Lead response" ? leadHours : routineHours * mix[category];
     return { category, hoursPerWeek, dollarsPerYear: toDollars(hoursPerWeek) };
   });
 
   return {
     adminHoursNow,
+    routineHours,
+    leadHoursRaw,
     leadHours,
-    hoursNow,
+    leadCapped: leadHoursRaw > leadHours + 1e-9,
+    hoursNow: adminHoursNow,
     hoursSavedPerWeek,
-    hoursAfter: hoursNow - hoursSavedPerWeek,
+    hoursAfter: adminHoursNow - hoursSavedPerWeek,
     dollarsPerYear: toDollars(hoursSavedPerWeek),
+    capDollarsPerYear: toDollars(maxSaved),
+    fullTimeHiresFreed: (hoursSavedPerWeek * WORK_WEEKS_PER_YEAR) / FULL_TIME_HOURS_PER_YEAR,
     slices,
   };
 }
 
-export type BotId = "inbox" | "followup" | "booking" | "lead" | "report" | "content";
+export type BotId = "inbox" | "booking" | "lead" | "report" | "content";
 
 export type Bot = {
   id: BotId;
   name: string;
   line: string;
-  hoursPerWeek: number;
   category: Category;
+  hoursPerWeek: number;
+  dollarsPerYear: number;
 };
 
-const BOT_META: Record<BotId, { name: string; category: Category; share: number; line: string }> = {
-  inbox: { name: "Inbox Bot", category: "Email and follow-ups", share: 0.55, line: "Sorts your inbox, drafts replies and answers the routine questions for you." },
-  followup: { name: "Follow-up Bot", category: "Email and follow-ups", share: 0.45, line: "Chases every quote, proposal and unpaid invoice so nothing slips." },
-  booking: { name: "Booking Bot", category: "Scheduling", share: 1, line: "Books, confirms and reschedules meetings without the back-and-forth." },
-  lead: { name: "Lead Bot", category: "Lead response", share: 1, line: "Replies to every new lead in seconds and qualifies them while you sleep." },
-  report: { name: "Report Bot", category: "Reporting", share: 1, line: "Pulls your numbers together and sends a clean weekly report." },
-  content: { name: "Content Bot", category: "Content", share: 1, line: "Turns one idea into a week of posts, emails and captions." },
+/** Exactly one bot per donut category, so a bot card always shows the same hours as its slice. */
+const BOT_FOR: Record<Category, { id: BotId; name: string; line: string }> = {
+  "Email and follow-ups": { id: "inbox", name: "Inbox Bot", line: "Sorts your inbox, drafts replies and chases every quote, proposal and unpaid invoice." },
+  Scheduling: { id: "booking", name: "Booking Bot", line: "Books, confirms and reschedules meetings without the back-and-forth." },
+  "Lead response": { id: "lead", name: "Lead Bot", line: "Replies to every new lead in seconds and qualifies them while you sleep." },
+  Reporting: { id: "report", name: "Report Bot", line: "Pulls your numbers together and sends a clean weekly report." },
+  Content: { id: "content", name: "Content Bot", line: "Turns one idea into a week of posts, emails and captions." },
 };
 
 const BOT_LINES: Partial<Record<BusinessType, Partial<Record<BotId, string>>>> = {
   Agency: {
     report: "Builds client reports from your ad and analytics data every Monday.",
-    followup: "Chases client approvals, proposals and late invoices for you.",
+    inbox: "Triages client email and chases approvals, proposals and late invoices.",
   },
   "Coach or consultant": {
     booking: "Fills your calendar with discovery calls and sends reminders.",
@@ -168,26 +185,30 @@ const BOT_LINES: Partial<Record<BusinessType, Partial<Record<BotId, string>>>> =
   },
 };
 
+/** The three biggest slices of the donut, each turned into its bot. Reads the slices as-is. */
 export function recommendBots(inputs: Inputs, results: Results): Bot[] {
-  const hoursBy = new Map(results.slices.map((s) => [s.category, s.hoursPerWeek]));
-  const bots: Bot[] = (Object.keys(BOT_META) as BotId[]).map((id) => {
-    const meta = BOT_META[id];
-    return {
-      id,
-      name: meta.name,
-      category: meta.category,
-      line: BOT_LINES[inputs.businessType]?.[id] ?? meta.line,
-      hoursPerWeek: (hoursBy.get(meta.category) ?? 0) * meta.share,
-    };
-  });
+  return results.slices
+    .map((slice, order) => ({ slice, order }))
+    .sort((a, b) => b.slice.hoursPerWeek - a.slice.hoursPerWeek || a.order - b.order)
+    .slice(0, 3)
+    .map(({ slice }) => {
+      const meta = BOT_FOR[slice.category];
+      return {
+        id: meta.id,
+        name: meta.name,
+        line: BOT_LINES[inputs.businessType]?.[meta.id] ?? meta.line,
+        category: slice.category,
+        hoursPerWeek: slice.hoursPerWeek,
+        dollarsPerYear: slice.dollarsPerYear,
+      };
+    });
+}
 
-  const biggest = [...results.slices].sort((a, b) => b.hoursPerWeek - a.hoursPerWeek)[0].category;
-  const topPick = bots
-    .filter((b) => b.category === biggest)
-    .sort((a, b) => b.hoursPerWeek - a.hoursPerWeek)[0];
-  const rest = bots
-    .filter((b) => b.id !== topPick.id)
-    .sort((a, b) => b.hoursPerWeek - a.hoursPerWeek)
-    .slice(0, 2);
-  return [topPick, ...rest];
+export type Plan = { inputs: Inputs; results: Results; bots: Bot[] };
+
+/** The single calculation behind the headline, donut, bot cards, saved lead and plan email. */
+export function buildPlan(rawInputs: Inputs): Plan {
+  const inputs = sanitizeInputs(rawInputs);
+  const results = calculate(inputs);
+  return { inputs, results, bots: recommendBots(inputs, results) };
 }
