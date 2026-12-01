@@ -24,7 +24,7 @@ export default function LoginForm() {
           {state.error}
         </p>
       ) : null}
-      <button type="submit" className="btn btn-purple" disabled={pending}>
+      <button type="submit" className="btn btn-primary" disabled={pending}>
         {pending ? "Checking…" : "Unlock dashboard"}
       </button>
     </form>
