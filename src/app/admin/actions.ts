@@ -8,11 +8,15 @@ import {
   passwordMatches,
   sessionCookieOptions,
 } from "@/lib/auth";
+import { allow } from "@/lib/rate-limit";
 
 export type LoginState = { error?: string };
 
 export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const password = String(formData.get("password") ?? "");
+  if (!(await allow("login", 10, 15 * 60 * 1000))) {
+    return { error: "Too many attempts. Try again in 15 minutes." };
+  }
   if (!passwordMatches(password)) {
     await new Promise((r) => setTimeout(r, 600));
     return { error: "Wrong password." };
