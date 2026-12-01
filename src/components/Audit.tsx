@@ -2,13 +2,16 @@
 
 import { useMemo, useState } from "react";
 import {
+  ADMIN_AUTOMATION_RATE,
   ADMIN_MIX,
   BUSINESS_PHRASE,
   BUSINESS_TYPES,
   DEFAULT_INPUTS,
+  FULL_TIME_HOURS_PER_YEAR,
   LIMITS,
-  calculate,
-  recommendBots,
+  SAVINGS_CAP,
+  WORK_WEEKS_PER_YEAR,
+  buildPlan,
   type Inputs,
 } from "@/lib/calc";
 import Bars from "./Bars";
@@ -16,25 +19,21 @@ import BotIcon from "./BotIcon";
 import Donut from "./Donut";
 import LeadCapture from "./LeadCapture";
 import Slider from "./Slider";
-import { formatHours, formatInt, formatUsd } from "./format";
-import { useCountUp, useReducedMotion, useScrollReveal } from "./hooks";
+import { formatHires, formatHours, formatInt, formatUsd } from "./format";
+import { useCountUp, useScrollReveal } from "./hooks";
 
 export default function Audit() {
   const [inputs, setInputs] = useState<Inputs>(DEFAULT_INPUTS);
-  const results = useMemo(() => calculate(inputs), [inputs]);
-  const bots = useMemo(() => recommendBots(inputs, results), [inputs, results]);
-  const reduced = useReducedMotion();
+  const plan = useMemo(() => buildPlan(inputs), [inputs]);
+  const { results, bots } = plan;
   useScrollReveal();
 
   const dollars = useCountUp(results.dollarsPerYear);
   const hours = useCountUp(results.hoursSavedPerWeek);
+  const hires = useCountUp(results.fullTimeHiresFreed);
 
   const set = <K extends keyof Inputs>(key: K) => (value: Inputs[K]) =>
     setInputs((prev) => ({ ...prev, [key]: value }));
-
-  const scrollToCalculator = () => {
-    document.getElementById("calculator")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
-  };
 
   const mix = ADMIN_MIX[inputs.businessType];
 
@@ -46,7 +45,7 @@ export default function Audit() {
           <div className="container hero-inner">
             <p className="mono-label hero-label rise" style={{ "--d": "0ms" } as React.CSSProperties}>
               <span className="dot" aria-hidden="true" />
-              FREE TOOL · 60 SECONDS
+              FREE TOOL · 60 SECONDS · NO SIGNUP
             </p>
             <h1 className="hero-title rise" style={{ "--d": "80ms" } as React.CSSProperties}>
               How much is <span className="purple">busywork</span> costing you?
@@ -54,23 +53,14 @@ export default function Audit() {
             <p className="hero-sub rise" style={{ "--d": "160ms" } as React.CSSProperties}>
               Move 4 sliders. See your hours and dollars back, live.
             </p>
-            <div className="hero-cta rise" style={{ "--d": "240ms" } as React.CSSProperties}>
-              <button type="button" className="btn btn-orange btn-lg" onClick={scrollToCalculator}>
-                Start my audit
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M12 5v14M6 13l6 6 6-6" />
-                </svg>
-              </button>
-              <span className="mono-label hero-meta">NO SIGNUP TO SEE YOUR NUMBERS</span>
-            </div>
           </div>
         </section>
 
         <section id="calculator" className="section calc-section">
           <div className="container">
-            <div className="section-head" data-reveal>
+            <div className="section-head section-head-inline">
               <p className="mono-label">STEP 01 · YOUR BUSINESS</p>
-              <h2 className="section-title">Your savings, live</h2>
+              <h2 className="section-title section-title-sm">Your savings, live</h2>
             </div>
 
             <div className="calc-grid">
@@ -102,7 +92,7 @@ export default function Audit() {
                 />
                 <Slider
                   label="Admin hours per person, weekly"
-                  hint="Email, scheduling, follow-ups, reports"
+                  hint="Email, scheduling, lead replies, reports"
                   value={inputs.adminHours}
                   {...LIMITS.adminHours}
                   format={(v) => `${v} h/wk`}
@@ -143,10 +133,10 @@ export default function Audit() {
                     </div>
                     <div>
                       <div className="mid-number">
-                        {formatInt((results.hoursSavedPerWeek * 48) / 8)}
-                        <span className="unit">days</span>
+                        {formatHires(hires)}
+                        <span className="unit">{Math.round(results.fullTimeHiresFreed * 10) === 10 ? "hire" : "hires"}</span>
                       </div>
-                      <span className="mono-label">WORKDAYS / YEAR · EST.</span>
+                      <span className="mono-label">FULL-TIME HIRES FREED · EST.</span>
                     </div>
                   </div>
                 </div>
@@ -168,34 +158,54 @@ export default function Audit() {
                   </summary>
                   <div className="how-body">
                     <p>
-                      <span className="mono">Hours saved / week</span> = team size × admin hours × 0.6
+                      <span className="mono">Routine admin saved / week</span> = team size × admin hours × {ADMIN_AUTOMATION_RATE}
                       <br />
                       <span className="formula">
-                        {inputs.teamSize} × {inputs.adminHours} × 0.6 = {formatHours(results.adminHoursNow * 0.6)}h
+                        {inputs.teamSize} × {inputs.adminHours} × {ADMIN_AUTOMATION_RATE} = {formatHours(results.routineHours)}h
                       </span>
-                      <span className="note">Capped at 60% automation. Some admin always needs a human.</span>
                     </p>
                     <p>
                       <span className="mono">Lead response</span> = 2 minutes saved per lead
                       <br />
                       <span className="formula">
-                        {formatInt(inputs.leadsPerMonth)} leads ÷ 4 weeks × 2 min = {formatHours(results.leadHours)}h
+                        {formatInt(inputs.leadsPerMonth)} leads ÷ 4 weeks × 2 min = {formatHours(results.leadHoursRaw)}h
+                        {results.leadCapped ? ` → capped at ${formatHours(results.leadHours)}h` : ""}
                       </span>
                     </p>
                     <p>
-                      <span className="mono">Dollars / year</span> = hours saved / week × hourly cost × 48 weeks
+                      <span className="mono">Cap</span> = total savings never exceed {Math.round(SAVINGS_CAP * 100)}% of
+                      team size × admin hours × hourly cost × {WORK_WEEKS_PER_YEAR} weeks
                       <br />
                       <span className="formula">
-                        {formatHours(results.hoursSavedPerWeek)} × ${inputs.hourlyCost} × 48 ={" "}
+                        {formatHours(results.hoursSavedPerWeek)}h of {formatHours(results.adminHoursNow)}h ={" "}
+                        {Math.round((results.hoursSavedPerWeek / results.adminHoursNow) * 100)}% · ceiling{" "}
+                        {formatUsd(results.capDollarsPerYear)}
+                      </span>
+                      <span className="note">Some admin always needs a human, so we never count more than {Math.round(SAVINGS_CAP * 100)}%.</span>
+                    </p>
+                    <p>
+                      <span className="mono">Dollars / year</span> = hours saved / week × hourly cost × {WORK_WEEKS_PER_YEAR} weeks
+                      <br />
+                      <span className="formula">
+                        {formatHours(results.hoursSavedPerWeek)} × ${inputs.hourlyCost} × {WORK_WEEKS_PER_YEAR} ={" "}
                         {formatUsd(results.dollarsPerYear)}
                       </span>
                     </p>
+                    <p>
+                      <span className="mono">Full-time hires freed</span> = hours saved / year ÷ {formatInt(FULL_TIME_HOURS_PER_YEAR)}
+                      <br />
+                      <span className="formula">
+                        {formatHours(results.hoursSavedPerWeek)} × {WORK_WEEKS_PER_YEAR} ÷ {formatInt(FULL_TIME_HOURS_PER_YEAR)} ={" "}
+                        {formatHires(results.fullTimeHiresFreed)}
+                      </span>
+                    </p>
                     <p className="note">
-                      Before vs after applies the same 60% cap to lead handling. Admin time is split for a typical
+                      Routine admin is split for a typical
                       {" "}{BUSINESS_PHRASE[inputs.businessType].replace(/^an? /, "")}: email and
                       follow-ups {Math.round(mix["Email and follow-ups"] * 100)}%, scheduling{" "}
                       {Math.round(mix.Scheduling * 100)}%, reporting {Math.round(mix.Reporting * 100)}%, content{" "}
-                      {Math.round(mix.Content * 100)}%. Every number here is an estimate, not a guarantee.
+                      {Math.round(mix.Content * 100)}%. Each bot below shows exactly its slice of the chart. Every number
+                      here is an estimate, not a guarantee.
                     </p>
                   </div>
                 </details>
@@ -248,7 +258,7 @@ export default function Audit() {
 
         <section className="section capture-section">
           <div className="container capture-container">
-            <LeadCapture inputs={inputs} dollarsPerYear={results.dollarsPerYear} hoursPerWeek={results.hoursSavedPerWeek} />
+            <LeadCapture plan={plan} />
           </div>
         </section>
       </main>

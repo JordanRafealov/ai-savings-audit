@@ -5,11 +5,11 @@ import type { Category, Slice } from "@/lib/calc";
 import { formatHours, formatUsd, formatUsdShort } from "./format";
 
 export const SLICE_COLORS: Record<Category, string> = {
-  "Email and follow-ups": "#9D6BFF",
-  Scheduling: "#7C3AED",
-  "Lead response": "#D9C8FF",
-  Reporting: "#5B21B6",
-  Content: "#F4F1EC",
+  "Email and follow-ups": "#4F46E5",
+  Scheduling: "#6366F1",
+  "Lead response": "#059669",
+  Reporting: "#0EA5E9",
+  Content: "#94A3B8",
 };
 
 const R = 78;

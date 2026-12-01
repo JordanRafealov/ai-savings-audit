@@ -7,14 +7,6 @@ const paths: Record<BotId, React.ReactNode> = {
       <path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-4.5l-1.5 2.5h-4L8.5 13H4z" />
     </>
   ),
-  followup: (
-    <>
-      <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" />
-      <path d="M4 4v4h4" />
-      <path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" />
-      <path d="M20 20v-4h-4" />
-    </>
-  ),
   booking: (
     <>
       <rect x="4" y="5" width="16" height="15" rx="2.5" />

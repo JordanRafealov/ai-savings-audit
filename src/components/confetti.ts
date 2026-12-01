@@ -1,4 +1,4 @@
-const COLORS = ["#9D6BFF", "#7C3AED", "#D9C8FF", "#F4F1EC", "#B794FF"];
+const COLORS = ["#4F46E5", "#6366F1", "#059669", "#0EA5E9", "#94A3B8"];
 
 type Piece = {
   x: number;
