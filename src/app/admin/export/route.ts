@@ -26,6 +26,7 @@ export async function GET() {
     "leads_per_month",
     "hours_saved_per_week",
     "dollars_saved_per_year",
+    "is_demo",
   ];
   const lines = [header.join(",")];
   for (const l of leads) {
@@ -41,6 +42,7 @@ export async function GET() {
         l.leadsPerMonth,
         l.hoursSavedPerWeek.toFixed(2),
         Math.round(l.dollarsSavedPerYear),
+        String(l.isDemo),
       ]
         .map(csvCell)
         .join(","),
