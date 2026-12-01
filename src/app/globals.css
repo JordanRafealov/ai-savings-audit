@@ -1253,13 +1253,13 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--faint);
-  padding: 14px 14px;
+  padding: 14px 10px;
   border-bottom: 1px solid var(--border-soft);
   white-space: nowrap;
 }
 
 .leads-table td {
-  padding: 14px;
+  padding: 14px 10px;
   border-bottom: 1px solid rgba(157, 107, 255, 0.08);
   vertical-align: middle;
 }

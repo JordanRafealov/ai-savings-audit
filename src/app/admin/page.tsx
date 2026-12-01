@@ -93,11 +93,11 @@ export default async function AdminPage() {
                   <th>Email</th>
                   <th>Business</th>
                   <th className="num">Team</th>
-                  <th className="num">Admin h/wk</th>
+                  <th className="num">Admin h</th>
                   <th className="num">$/hr</th>
                   <th className="num">Leads/mo</th>
-                  <th className="num">Hours saved/wk</th>
-                  <th className="num">Saved/yr (est.)</th>
+                  <th className="num">Saved h/wk</th>
+                  <th className="num">Saved/yr est.</th>
                 </tr>
               </thead>
               <tbody>
