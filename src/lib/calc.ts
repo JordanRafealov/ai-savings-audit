@@ -9,6 +9,15 @@ export const BUSINESS_TYPES = [
 
 export type BusinessType = (typeof BUSINESS_TYPES)[number];
 
+export const BUSINESS_PHRASE: Record<BusinessType, string> = {
+  Agency: "an agency",
+  "Coach or consultant": "a coach or consultant",
+  "Local service": "a local service business",
+  "E-commerce": "an e-commerce brand",
+  Clinic: "a clinic",
+  Other: "a small business",
+};
+
 export type Inputs = {
   businessType: BusinessType;
   teamSize: number;
@@ -96,7 +105,8 @@ export function calculate(inputs: Inputs): Results {
   const adminSaved = adminHoursNow * AUTOMATION_RATE;
   const leadHours = (inputs.leadsPerMonth / WEEKS_PER_MONTH) * (MINUTES_SAVED_PER_LEAD / 60);
   const hoursSavedPerWeek = adminSaved + leadHours;
-  const hoursNow = adminHoursNow + leadHours;
+  // Lead handling today is sized so the 2 saved minutes respect the same 60% cap.
+  const hoursNow = adminHoursNow + leadHours / AUTOMATION_RATE;
   const toDollars = (h: number) => h * inputs.hourlyCost * WORK_WEEKS_PER_YEAR;
   const mix = ADMIN_MIX[inputs.businessType];
 

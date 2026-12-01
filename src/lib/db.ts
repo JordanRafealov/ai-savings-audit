@@ -5,8 +5,9 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
-let pool: pg.Pool | undefined;
-let local: Promise<PGlite> | undefined;
+// Cached on globalThis so every route bundle in one server process shares one
+// connection pool and one local in-memory database.
+const cache = globalThis as unknown as { __auditPool?: pg.Pool; __auditLocal?: Promise<PGlite> };
 
 export const hasPostgres = databaseUrl !== "";
 
@@ -15,14 +16,14 @@ export async function sql<T = Record<string, unknown>>(
   params: unknown[] = [],
 ): Promise<T[]> {
   if (hasPostgres) {
-    pool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
-    return (await pool.query(text, params)).rows as T[];
+    cache.__auditPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    return (await cache.__auditPool.query(text, params)).rows as T[];
   }
-  local ??= startLocal().catch((error: unknown) => {
-    local = undefined;
+  cache.__auditLocal ??= startLocal().catch((error: unknown) => {
+    cache.__auditLocal = undefined;
     throw error;
   });
-  return (await (await local).query<T>(text, params)).rows;
+  return (await (await cache.__auditLocal).query<T>(text, params)).rows;
 }
 
 async function startLocal(): Promise<PGlite> {

@@ -56,9 +56,10 @@ export function useCountUp(target: number, duration = 520): number {
 /** Adds `is-visible` to every [data-reveal] element as it scrolls into view. */
 export function useScrollReveal(): void {
   useEffect(() => {
-    const els = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    const pending = () =>
+      Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]:not(.is-visible)"));
     if (!("IntersectionObserver" in window)) {
-      els.forEach((el) => el.classList.add("is-visible"));
+      pending().forEach((el) => el.classList.add("is-visible"));
       return;
     }
     const io = new IntersectionObserver(
@@ -72,7 +73,13 @@ export function useScrollReveal(): void {
       },
       { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
     );
-    els.forEach((el) => io.observe(el));
-    return () => io.disconnect();
+    pending().forEach((el) => io.observe(el));
+    // Elements mounted later (or whose class React rewrote) get picked up too.
+    const mo = new MutationObserver(() => pending().forEach((el) => io.observe(el)));
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+    };
   }, []);
 }

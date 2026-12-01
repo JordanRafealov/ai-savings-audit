@@ -8,7 +8,7 @@ export default function Bars({ now, after }: { now: number; after: number }) {
   return (
     <div className="bars">
       <div className="bars-head">
-        <span className="mono-label">TEAM HOURS ON ADMIN · PER WEEK</span>
+        <span className="mono-label">ADMIN HOURS / WEEK</span>
         <span className="pill pill-soft">−{cut}% est.</span>
       </div>
       <div className="bar-row">

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   ADMIN_MIX,
+  BUSINESS_PHRASE,
   BUSINESS_TYPES,
   DEFAULT_INPUTS,
   LIMITS,
@@ -138,14 +139,14 @@ export default function Audit() {
                         {formatHours(hours)}
                         <span className="unit">hrs</span>
                       </div>
-                      <span className="mono-label">SAVED PER WEEK · EST.</span>
+                      <span className="mono-label">PER WEEK · EST.</span>
                     </div>
                     <div>
                       <div className="mid-number">
                         {formatInt((results.hoursSavedPerWeek * 48) / 8)}
                         <span className="unit">days</span>
                       </div>
-                      <span className="mono-label">WORKDAYS BACK A YEAR · EST.</span>
+                      <span className="mono-label">WORKDAYS / YEAR · EST.</span>
                     </div>
                   </div>
                 </div>
@@ -190,7 +191,8 @@ export default function Audit() {
                       </span>
                     </p>
                     <p className="note">
-                      Admin time is split for a typical {inputs.businessType.toLowerCase()} business: email and
+                      Before vs after applies the same 60% cap to lead handling. Admin time is split for a typical
+                      {" "}{BUSINESS_PHRASE[inputs.businessType].replace(/^an? /, "")}: email and
                       follow-ups {Math.round(mix["Email and follow-ups"] * 100)}%, scheduling{" "}
                       {Math.round(mix.Scheduling * 100)}%, reporting {Math.round(mix.Reporting * 100)}%, content{" "}
                       {Math.round(mix.Content * 100)}%. Every number here is an estimate, not a guarantee.
@@ -207,30 +209,36 @@ export default function Audit() {
             <div className="section-head" data-reveal>
               <p className="mono-label">STEP 02 · YOUR STACK</p>
               <h2 className="section-title">Your 3 AI bots</h2>
-              <p className="section-sub">Picked for a {inputs.businessType.toLowerCase()} business, starting with your biggest time sink.</p>
+              <p className="section-sub">Picked for {BUSINESS_PHRASE[inputs.businessType]}, starting with your biggest time sink.</p>
             </div>
             <div className="bots">
               {bots.map((bot, i) => (
                 <article
-                  key={bot.id}
+                  key={i}
                   className={`card bot-card${i === 0 ? " is-top" : ""}`}
                   data-reveal
                   style={{ "--d": `${i * 90}ms` } as React.CSSProperties}
                 >
-                  <div className="bot-head">
-                    <div className="bot-icon">
-                      <BotIcon id={bot.id} />
+                  <div key={bot.id} className="bot-inner">
+                    <div className="bot-head">
+                      <div className="bot-icon">
+                        <BotIcon id={bot.id} />
+                      </div>
+                      {i === 0 ? (
+                        <span className="badge-start">Start here</span>
+                      ) : (
+                        <span className="bot-rank">0{i + 1}</span>
+                      )}
                     </div>
-                    {i === 0 ? <span className="badge-start">Start here</span> : <span className="bot-rank">0{i + 1}</span>}
-                  </div>
-                  <h3 className="bot-name">{bot.name}</h3>
-                  <p className="bot-line">{bot.line}</p>
-                  <div className="bot-foot">
-                    <span className="mono-label">{bot.category.toUpperCase()}</span>
-                    <span className="bot-save">
-                      saves about <strong>{formatHours(bot.hoursPerWeek)} hours</strong> a week
-                      <span className="est-inline"> · est.</span>
-                    </span>
+                    <h3 className="bot-name">{bot.name}</h3>
+                    <p className="bot-line">{bot.line}</p>
+                    <div className="bot-foot">
+                      <span className="mono-label">{bot.category.toUpperCase()}</span>
+                      <span className="bot-save">
+                        saves about <strong>{formatHours(bot.hoursPerWeek)} hours</strong> a week
+                        <span className="est-inline"> · est.</span>
+                      </span>
+                    </div>
                   </div>
                 </article>
               ))}

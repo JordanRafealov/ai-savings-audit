@@ -41,6 +41,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 ::selection {
@@ -271,6 +272,7 @@ code {
   padding: clamp(96px, 16vh, 160px) 0 clamp(64px, 10vh, 104px);
   text-align: center;
   isolation: isolate;
+  overflow-x: clip;
 }
 
 .hero-glow {
@@ -881,7 +883,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   display: flex;
   flex-direction: column;
   min-height: 280px;
-  transition: opacity 600ms var(--ease), transform 600ms var(--ease), border-color 300ms var(--ease);
 }
 
 .bot-card:hover {
@@ -891,6 +892,24 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .bot-card.is-top {
   border-color: rgba(157, 107, 255, 0.6);
   background: radial-gradient(120% 80% at 0% 0%, rgba(124, 58, 237, 0.22), transparent 60%), var(--card);
+}
+
+.bot-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  animation: swap 420ms var(--ease) both;
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .bot-head {
@@ -1329,6 +1348,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 
   .mid-number {
     font-size: 42px;
+  }
+
+  .result-secondary .mono-label {
+    font-size: 10px;
+    letter-spacing: 0.06em;
   }
 
   .donut-wrap {
